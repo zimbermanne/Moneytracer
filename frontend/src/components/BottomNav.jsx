@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../hooks/useAuth.jsx'
 import { useNavigationGuard } from '../hooks/useNavigationGuard.jsx'
-import { buildFlatNav, EMOJI_ICONS } from './Sidebar.jsx'
+import { buildFlatNav, NavIcon } from './Sidebar.jsx'
 
 // MOBILE ONLY: the sidebar, moved to the bottom. Every destination the
 // desktop sidebar has is here too — nothing is hidden behind a "More"
@@ -69,7 +69,7 @@ export default function BottomNav({ onMore }) {
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
               >
-                <span className="bottom-nav-icon">{EMOJI_ICONS[item.icon] || '•'}</span>
+                <span className="bottom-nav-icon"><NavIcon slug={item.icon} /></span>
                 <span className="bottom-nav-label">{item.label}</span>
               </button>
             )
