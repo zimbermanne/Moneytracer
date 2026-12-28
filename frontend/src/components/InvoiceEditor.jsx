@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigationGuard } from '../hooks/useNavigationGuard.jsx'
 import DraftBanner from './DraftBanner.jsx'
+import { DOC_TYPE_OPTIONS, docTypeLabel } from '../pages/Documents.jsx'
 
 function money(n) {
   return `TZS ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
@@ -66,7 +67,7 @@ export default function InvoiceEditor({
     if (e.key === 'ArrowUp' && idx > 0) { e.preventDefault(); moveLine(idx, -1) }
     else if (e.key === 'ArrowDown' && idx < form.items.length - 1) { e.preventDefault(); moveLine(idx, 1) }
   }
-  const label = isInvoice ? 'Invoice' : 'Quotation'
+  const label = isInvoice ? 'Invoice' : docTypeLabel(form.doc_type)
 
   useEffect(() => {
     // A document is considered "dirty" (work in progress) if it has at least
@@ -133,8 +134,15 @@ export default function InvoiceEditor({
               </>
             )}
             {!isInvoice && (
-              <div className="form-row"><label>Valid for (days)</label>
-                <input type="number" value={form.valid_days} onChange={(e) => setForm({ ...form, valid_days: Number(e.target.value) })} /></div>
+              <>
+                <div className="form-row"><label>Document Type</label>
+                  <select value={form.doc_type || 'quotation'} onChange={(e) => setForm({ ...form, doc_type: e.target.value })}>
+                    {DOC_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
+                <div className="form-row"><label>Valid for (days)</label>
+                  <input type="number" value={form.valid_days} onChange={(e) => setForm({ ...form, valid_days: Number(e.target.value) })} /></div>
+              </>
             )}
 
             <div className="invoice-editor-section-label">Line Items</div>

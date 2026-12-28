@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApi } from '../hooks/useApi.js'
 import { apiUrl } from '../api-config.js'
 import { downloadFile, openPdfForPrint } from '../utils/download.js'
+import { docTypeLabel } from '../pages/Documents.jsx'
 
 function money(n) {
   return `TZS ${Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
@@ -11,7 +12,7 @@ export default function DocumentPreview({ kind, doc, company, showProfit = false
   const api = useApi()
   const isInvoice = kind === 'invoices'
   const numberKey = isInvoice ? 'invoice_no' : 'quote_no'
-  const label = isInvoice ? 'Invoice' : 'Quotation'
+  const label = isInvoice ? 'Invoice' : docTypeLabel(doc.doc_type)
 
   const [pdfLoading, setPdfLoading] = useState(false)
   const [emailOpen, setEmailOpen] = useState(false)
@@ -23,7 +24,7 @@ export default function DocumentPreview({ kind, doc, company, showProfit = false
   const pdfUrl = apiUrl(`/api/${kind}/${doc.id}/pdf`)
 
   const handleExportPdf = () => {
-    downloadFile(pdfUrl, `${label}-${doc[numberKey]}.pdf`)
+    downloadFile(pdfUrl, `${label.replace(/\s+/g, '')}-${doc[numberKey]}.pdf`)
   }
 
   const handlePrint = () => {
