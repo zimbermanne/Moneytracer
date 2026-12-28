@@ -127,6 +127,8 @@ export default function InvoiceEditor({
                   <input value={form.customer_tin} onChange={(e) => setForm({ ...form, customer_tin: e.target.value })} /></div>
                 <div className="form-row"><label>Customer VRN</label>
                   <input value={form.customer_vrn} onChange={(e) => setForm({ ...form, customer_vrn: e.target.value })} /></div>
+                <div className="form-row"><label>Invoice Date</label>
+                  <input type="date" value={form.invoice_date} onChange={(e) => setForm({ ...form, invoice_date: e.target.value })} /></div>
                 <div className="form-row"><label>Due Date</label>
                   <input type="date" value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} /></div>
                 <div className="form-row"><label>PO / DO Number</label>
@@ -275,7 +277,7 @@ export default function InvoiceEditor({
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div className="doc-sheet-label">Date</div>
-                  <div>{new Date().toLocaleDateString()}</div>
+                  <div>{(isInvoice && form.invoice_date ? new Date(form.invoice_date) : new Date()).toLocaleDateString()}</div>
                 </div>
               </div>
 

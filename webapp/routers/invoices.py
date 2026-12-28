@@ -121,6 +121,11 @@ def create_invoice(payload: InvoiceCreate, db: Session = Depends(get_db),
         subtotal=subtotal, tax_rate=payload.tax_rate, tax_amount=tax_amount,
         discount=payload.discount, total=total, notes=payload.notes or "",
         status=status, created_by=current_user.username,
+        # created_at doubles as the invoice date shown on the PDF and used for
+        # every date-based report (aging, statements, fiscal-period locking),
+        # so let the user set it explicitly (e.g. backdating a paper invoice)
+        # instead of always stamping "now".
+        created_at=payload.invoice_date or datetime.utcnow(),
     )
     db.add(invoice); db.flush()
     for line in payload.items:
@@ -167,6 +172,17 @@ def update_invoice(invoice_id: int, payload: InvoiceUpdate, db: Session = Depend
     if payload.customer_address is not None: invoice.customer_address = payload.customer_address
     if payload.customer_tin is not None: invoice.customer_tin = payload.customer_tin
     if payload.customer_vrn is not None: invoice.customer_vrn = payload.customer_vrn
+    if payload.invoice_date is not None:
+        # Moving the invoice date is itself capable of pushing the invoice
+        # into (or out of) a closed fiscal period, so re-check against the
+        # *new* date too, not just the date it already had.
+        new_locked = get_locked_period(db, invoice.account_id, payload.invoice_date)
+        if new_locked is not None:
+            raise HTTPException(
+                status_code=400,
+                detail=f"That date falls in closed fiscal period '{new_locked.name}' and cannot be used.",
+            )
+        invoice.created_at = payload.invoice_date
     if payload.due_date is not None: invoice.due_date = payload.due_date
     if payload.po_number is not None: invoice.po_number = payload.po_number
     if payload.notes is not None: invoice.notes = payload.notes

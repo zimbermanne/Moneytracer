@@ -1369,6 +1369,11 @@ class InvoiceCreate(BaseModel):
     customer_address: Optional[str] = ""
     customer_tin: Optional[str] = ""
     customer_vrn: Optional[str] = ""
+    # The date printed on the invoice itself. Optional — defaults to "now" at
+    # creation time, same as before — but lets a user backdate/postdate an
+    # invoice (e.g. entering a paper invoice written up last week) instead of
+    # being stuck with whatever moment they clicked Save.
+    invoice_date: Optional[datetime] = None
     due_date: Optional[datetime] = None
     po_number: Optional[str] = ""
     tax_rate: float = 0
@@ -1409,6 +1414,7 @@ class InvoiceUpdate(BaseModel):
     customer_address: Optional[str] = None
     customer_tin: Optional[str] = None
     customer_vrn: Optional[str] = None
+    invoice_date: Optional[datetime] = None
     due_date: Optional[datetime] = None
     po_number: Optional[str] = None
     tax_rate: Optional[float] = None

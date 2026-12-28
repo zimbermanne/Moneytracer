@@ -12,9 +12,10 @@ import SearchBar from '../components/SearchBar.jsx'
 import { useSearch } from '../hooks/useSearch.js'
 
 const emptyLine = () => ({ description: '', quantity: 1, unit_price: 0, item_id: null })
+const todayStr = () => new Date().toISOString().slice(0, 10)
 const emptyForm = () => ({
   customer_name: '', customer_phone: '', customer_address: '',
-  customer_tin: '', customer_vrn: '', due_date: '', po_number: '',
+  customer_tin: '', customer_vrn: '', invoice_date: todayStr(), due_date: '', po_number: '',
   tax_rate: 0, discount: 0, notes: '', valid_days: 14, doc_type: 'quotation', items: [emptyLine()],
 })
 
@@ -121,6 +122,7 @@ export default function Documents({ kind }) {
       customer_address: doc.customer_address || '',
       customer_tin: doc.customer_tin || '',
       customer_vrn: doc.customer_vrn || '',
+      invoice_date: doc.created_at ? doc.created_at.slice(0, 10) : todayStr(),
       due_date: doc.due_date ? doc.due_date.slice(0, 10) : '',
       po_number: doc.po_number || '',
       tax_rate: doc.tax_rate,
@@ -138,12 +140,13 @@ export default function Documents({ kind }) {
     setError('')
     setSaving(true)
     try {
-      const { customer_tin, customer_vrn, due_date, po_number, valid_days, doc_type, ...rest } = form
+      const { customer_tin, customer_vrn, invoice_date, due_date, po_number, valid_days, doc_type, ...rest } = form
       const payload = {
         ...rest,
         items: form.items.filter((l) => l.description.trim()),
         ...(isInvoice ? {
           customer_tin, customer_vrn, po_number,
+          invoice_date: invoice_date ? new Date(invoice_date).toISOString() : null,
           due_date: due_date ? new Date(due_date).toISOString() : null,
         } : { valid_days, doc_type }),
         ...(isDraft ? { status: 'draft' } : {}),
