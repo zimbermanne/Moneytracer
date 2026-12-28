@@ -168,6 +168,12 @@ _SCHEMA_MIGRATIONS = {
         # and record a proper Sale against the item it actually sold.
         ("item_id", "INTEGER", None),
     ],
+    ("business", "quotations"): [
+        # Quotation / Proforma / Proforma Invoice toggle — see
+        # models.QuotationDocType. Existing rows default to the original
+        # behavior ("quotation").
+        ("doc_type", "VARCHAR(20)", "'quotation'"),
+    ],
     ("business", "quotation_items"): [
         # Same purpose as invoice_items.item_id above, plus a cost_price
         # snapshot so the in-app profit annotation (Account.show_quote_profit)

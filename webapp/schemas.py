@@ -1510,6 +1510,8 @@ class QuotationCreate(BaseModel):
     discount: float = 0
     notes: Optional[str] = ""
     valid_days: Optional[int] = 14
+    # "quotation" | "proforma" | "proforma_invoice" — see models.QuotationDocType.
+    doc_type: Optional[str] = "quotation"
     items: List[DocumentLineIn] = []
 
 
@@ -1527,6 +1529,7 @@ class QuotationOut(BaseModel):
     total: float
     notes: str
     valid_until: Optional[datetime]
+    doc_type: str
     status: DocumentStatus
     created_by: str
     created_at: datetime
@@ -1541,6 +1544,9 @@ class QuotationUpdate(BaseModel):
     tax_rate: Optional[float] = None
     discount: Optional[float] = None
     notes: Optional[str] = None
+    # "quotation" | "proforma" | "proforma_invoice" — lets an existing
+    # record be switched between headings without touching its items/number.
+    doc_type: Optional[str] = None
     items: Optional[List[DocumentLineIn]] = None
 
 

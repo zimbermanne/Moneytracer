@@ -9,7 +9,7 @@ from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Quotation, QuotationItem, Invoice, InvoiceItem, User, DocumentStatus, RoleEnum, Account, InventoryItem
+from models import Quotation, QuotationItem, Invoice, InvoiceItem, User, DocumentStatus, QuotationDocType, RoleEnum, Account, InventoryItem
 from schemas import QuotationCreate, QuotationUpdate, QuotationOut, InvoiceOut
 from auth import get_current_user, require_manager_up, require_sales_up
 from activity import log_activity_for_user
@@ -25,6 +25,21 @@ def get_account_filter(current_user: User):
     if not current_user.account_id:
         raise HTTPException(status_code=403, detail="User must belong to an account")
     return current_user.account_id
+
+
+# doc_type -> (PDF heading, filename prefix, noun used in prose like email subjects)
+_DOC_TYPE_LABELS = {
+    QuotationDocType.quotation.value:        ("QUOTATION",        "Quotation",       "Quotation"),
+    QuotationDocType.proforma.value:         ("PROFORMA",         "Proforma",        "Proforma"),
+    QuotationDocType.proforma_invoice.value: ("PROFORMA INVOICE", "ProformaInvoice", "Proforma Invoice"),
+}
+
+
+def _doc_type_labels(doc_type: str):
+    """Falls back to the plain Quotation labels for any unrecognized/blank
+    value, so a record saved before this feature existed (or a bad value
+    from an older client) never breaks the PDF/email."""
+    return _DOC_TYPE_LABELS.get(doc_type, _DOC_TYPE_LABELS[QuotationDocType.quotation.value])
 
 
 def _calc(items, tax_rate, discount):
@@ -79,6 +94,7 @@ def create_quotation(payload: QuotationCreate, db: Session = Depends(get_db),
         subtotal=sub, tax_rate=payload.tax_rate, tax_amount=tax,
         discount=payload.discount, total=total, notes=payload.notes or "",
         valid_until=valid_until, status=DocumentStatus.draft,
+        doc_type=payload.doc_type if payload.doc_type in _DOC_TYPE_LABELS else QuotationDocType.quotation.value,
         created_by=current_user.username,
     )
     db.add(q); db.flush()
@@ -109,6 +125,8 @@ def update_quotation(qid: int, payload: QuotationUpdate, db: Session = Depends(g
     if payload.customer_phone is not None: q.customer_phone = payload.customer_phone
     if payload.customer_address is not None: q.customer_address = payload.customer_address
     if payload.notes is not None: q.notes = payload.notes
+    if payload.doc_type is not None and payload.doc_type in _DOC_TYPE_LABELS:
+        q.doc_type = payload.doc_type
     if payload.valid_days is not None:
         q.valid_until = datetime.utcnow() + timedelta(days=payload.valid_days)
 
@@ -251,9 +269,10 @@ def quotation_pdf(qid: int, db: Session = Depends(get_db),
     if not q: raise HTTPException(404, "Quotation not found")
     account = db.query(Account).filter(Account.id == q.account_id).first()
     buf = _render_quotation_pdf(q, account)
+    _, file_prefix, _ = _doc_type_labels(q.doc_type)
     log_activity_for_user(db, current_user, "quotation_pdf", f"Exported {q.quote_no}")
     return StreamingResponse(buf, media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="Quotation-{q.quote_no}.pdf"'})
+        headers={"Content-Disposition": f'attachment; filename="{file_prefix}-{q.quote_no}.pdf"'})
 
 
 class EmailDocRequest(BaseModel):
@@ -273,16 +292,17 @@ def email_quotation(qid: int, payload: EmailDocRequest, db: Session = Depends(ge
 
     account = db.query(Account).filter(Account.id == q.account_id).first()
     buf = _render_quotation_pdf(q, account)
+    _, file_prefix, noun = _doc_type_labels(q.doc_type)
     company = (account.name if account else None) or "Moneytracer"
-    body = payload.message or f"Dear {q.customer_name},\n\nPlease find attached Quotation {q.quote_no} for TZS {q.total:,.2f}.\n\nRegards,\n{company}"
+    body = payload.message or f"Dear {q.customer_name},\n\nPlease find attached {noun} {q.quote_no} for TZS {q.total:,.2f}.\n\nRegards,\n{company}"
 
     try:
         send_email_with_attachment(
             to_email=payload.to_email,
-            subject=f"Quotation {q.quote_no} from {company}",
+            subject=f"{noun} {q.quote_no} from {company}",
             body=body,
             attachment_bytes=buf.getvalue(),
-            attachment_filename=f"Quotation-{q.quote_no}.pdf",
+            attachment_filename=f"{file_prefix}-{q.quote_no}.pdf",
         )
     except RuntimeError as exc:
         raise HTTPException(400, str(exc))
@@ -290,7 +310,7 @@ def email_quotation(qid: int, payload: EmailDocRequest, db: Session = Depends(ge
         raise HTTPException(502, f"Failed to send email: {exc}")
 
     log_activity_for_user(db, current_user, "quotation_email", f"Emailed {q.quote_no} to {payload.to_email}")
-    return {"detail": f"Quotation emailed to {payload.to_email}"}
+    return {"detail": f"{noun} emailed to {payload.to_email}"}
 
 
 def _render_quotation_pdf(q: Quotation, account: Account = None) -> io.BytesIO:
@@ -334,7 +354,8 @@ def _render_quotation_pdf(q: Quotation, account: Account = None) -> io.BytesIO:
         co_lines.append(f"Tel: {biz_phone}")
         co_lines.append(f"WhatsApp: {biz_phone}")
     if biz_email: co_lines.append(biz_email)
-    doc_lines = ["<b>QUOTATION</b>", f"No: {q.quote_no}",
+    heading, _, noun = _doc_type_labels(getattr(q, "doc_type", None))
+    doc_lines = [f"<b>{heading}</b>", f"No: {q.quote_no}",
                  f"Date: {q.created_at.strftime('%d %b %Y')}"]
     if q.valid_until: doc_lines.append(f"Valid until: {q.valid_until.strftime('%d %b %Y')}")
     hdr = Table([[Paragraph("<br/>".join(co_lines), normal),
@@ -343,7 +364,8 @@ def _render_quotation_pdf(q: Quotation, account: Account = None) -> io.BytesIO:
     hdr.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP")]))
     elems += [hdr, Spacer(1,12*mm)]
 
-    elems.append(Paragraph("Quote For", section))
+    party_label = "Bill To" if q.doc_type == QuotationDocType.proforma_invoice.value else "Quote For"
+    elems.append(Paragraph(party_label, section))
     bt = [f"<b>{q.customer_name}</b>"]
     if q.customer_phone: bt.append(q.customer_phone)
     if q.customer_address: bt.append(q.customer_address)
@@ -385,8 +407,13 @@ def _render_quotation_pdf(q: Quotation, account: Account = None) -> io.BytesIO:
         elems += [Spacer(1,10*mm), Paragraph("Notes", section),
                   Paragraph(q.notes.replace("\n","<br/>"), normal)]
 
+    footer_note = {
+        QuotationDocType.quotation.value: "This quotation is subject to confirmation of stock availability.",
+        QuotationDocType.proforma.value: "This proforma is for reference only and is not a demand for payment.",
+        QuotationDocType.proforma_invoice.value: "This is a proforma invoice, issued for payment/customs purposes and is not a tax invoice.",
+    }.get(q.doc_type, "This quotation is subject to confirmation of stock availability.")
     elems += [Spacer(1,14*mm),
-              Paragraph("This quotation is subject to confirmation of stock availability.",
+              Paragraph(footer_note,
                         ParagraphStyle("F",parent=styles["Normal"],fontSize=9,
                                        textColor=colors.HexColor("#6b7280")))]
 

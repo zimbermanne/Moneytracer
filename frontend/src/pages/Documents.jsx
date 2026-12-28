@@ -15,8 +15,17 @@ const emptyLine = () => ({ description: '', quantity: 1, unit_price: 0, item_id:
 const emptyForm = () => ({
   customer_name: '', customer_phone: '', customer_address: '',
   customer_tin: '', customer_vrn: '', due_date: '', po_number: '',
-  tax_rate: 0, discount: 0, notes: '', valid_days: 14, items: [emptyLine()],
+  tax_rate: 0, discount: 0, notes: '', valid_days: 14, doc_type: 'quotation', items: [emptyLine()],
 })
+
+// Quotation-only heading switch — see models.QuotationDocType on the backend.
+// Label is what shows in the UI/PDF; filePrefix drives the downloaded filename.
+export const DOC_TYPE_OPTIONS = [
+  { value: 'quotation',        label: 'Quotation',        filePrefix: 'Quotation' },
+  { value: 'proforma',         label: 'Proforma',         filePrefix: 'Proforma' },
+  { value: 'proforma_invoice', label: 'Proforma Invoice', filePrefix: 'ProformaInvoice' },
+]
+export const docTypeLabel = (value) => (DOC_TYPE_OPTIONS.find((o) => o.value === value) || DOC_TYPE_OPTIONS[0]).label
 
 export default function Documents({ kind }) {
   const api = useApi()
@@ -118,6 +127,7 @@ export default function Documents({ kind }) {
       discount: doc.discount,
       notes: doc.notes || '',
       valid_days: 14,
+      doc_type: doc.doc_type || 'quotation',
       items: doc.items.map((l) => ({ description: l.description, quantity: l.quantity, unit_price: l.unit_price, item_id: l.item_id ?? null })),
     })
     setError('')
@@ -128,14 +138,14 @@ export default function Documents({ kind }) {
     setError('')
     setSaving(true)
     try {
-      const { customer_tin, customer_vrn, due_date, po_number, valid_days, ...rest } = form
+      const { customer_tin, customer_vrn, due_date, po_number, valid_days, doc_type, ...rest } = form
       const payload = {
         ...rest,
         items: form.items.filter((l) => l.description.trim()),
         ...(isInvoice ? {
           customer_tin, customer_vrn, po_number,
           due_date: due_date ? new Date(due_date).toISOString() : null,
-        } : { valid_days }),
+        } : { valid_days, doc_type }),
         ...(isDraft ? { status: 'draft' } : {}),
       }
       if (!isDraft && !payload.items.length) { setError('Add at least one line item'); setSaving(false); return }
@@ -175,9 +185,11 @@ export default function Documents({ kind }) {
   // loading state needed; setPdfLoading stays only so the button can
   // show a brief "opening" flicker isn't needed but the prop is still
   // wired to RowActionsMenu below, so leave it settable/clearable.
-  const downloadPdf = (doc, variant = 'pdf', filenamePrefix = isInvoice ? 'Invoice' : 'Quotation') => {
+  const downloadPdf = (doc, variant = 'pdf', filenamePrefix = null) => {
     const path = variant === 'pdf' ? `/${kind}/${doc.id}/pdf` : `/${kind}/${doc.id}/${variant}/pdf`
-    downloadFile(apiUrl(`/api${path}`), `${filenamePrefix}-${doc[numberKey]}.pdf`)
+    const prefix = filenamePrefix
+      ?? (isInvoice ? 'Invoice' : (DOC_TYPE_OPTIONS.find((o) => o.value === doc.doc_type) || DOC_TYPE_OPTIONS[0]).filePrefix)
+    downloadFile(apiUrl(`/api${path}`), `${prefix}-${doc[numberKey]}.pdf`)
   }
 
   const searchShare = (q) => {
@@ -211,6 +223,7 @@ export default function Documents({ kind }) {
     { key: 'no', header: 'No.', render: (r) => <span className="cheque-number">{r[numberKey]}</span> },
     { key: 'created_at', header: 'Date', render: (r) => new Date(r.created_at).toLocaleString() },
     { key: 'customer_name', header: 'Customer' },
+    ...(isInvoice ? [] : [{ key: 'doc_type', header: 'Type', render: (r) => <span className="badge">{docTypeLabel(r.doc_type)}</span> }]),
     { key: 'total', header: 'Total', render: (r) => `TZS ${r.total.toLocaleString()}` },
     { key: 'status', header: 'Status', render: (r) => <span className={`badge badge-${r.status}`}>{r.status}</span> },
     {

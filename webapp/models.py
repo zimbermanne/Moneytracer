@@ -614,6 +614,18 @@ class DocumentStatus(str, enum.Enum):
     expired = "expired"
 
 
+class QuotationDocType(str, enum.Enum):
+    """Which heading a Quotation record prints under — the same underlying
+    record (same numbering, same line items) can be switched between these
+    at any time before it's locked; only the label/wording on the rendered
+    PDF (and the email subject) changes. Stored as plain VARCHAR, same
+    pattern as Account.cogs_method, so existing rows self-heal without an
+    enum-type migration."""
+    quotation = "quotation"
+    proforma = "proforma"
+    proforma_invoice = "proforma_invoice"
+
+
 class Invoice(Base):
     __tablename__ = "invoices"
     __table_args__ = schema_args(SCHEMA_BUSINESS)
@@ -689,6 +701,10 @@ class Quotation(Base):
     total = Column(Float, default=0)
     notes = Column(String(500), default="")
     valid_until = Column(DateTime, nullable=True)
+    # Which heading this record prints under — Quotation / Proforma /
+    # Proforma Invoice — see QuotationDocType docstring. Stored as plain
+    # VARCHAR (not a native enum type), same reasoning as Account.cogs_method.
+    doc_type = Column(String(20), default=QuotationDocType.quotation.value)
     status = Column(Enum(DocumentStatus), default=DocumentStatus.draft)
     created_by = Column(String(80), default="")
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
