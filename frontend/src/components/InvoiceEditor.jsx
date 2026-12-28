@@ -142,6 +142,8 @@ export default function InvoiceEditor({
                     {DOC_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </div>
+                <div className="form-row"><label>Document Date</label>
+                  <input type="date" value={form.invoice_date} onChange={(e) => setForm({ ...form, invoice_date: e.target.value })} /></div>
                 <div className="form-row"><label>Valid for (days)</label>
                   <input type="number" value={form.valid_days} onChange={(e) => setForm({ ...form, valid_days: Number(e.target.value) })} /></div>
               </>
@@ -277,7 +279,7 @@ export default function InvoiceEditor({
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div className="doc-sheet-label">Date</div>
-                  <div>{(isInvoice && form.invoice_date ? new Date(form.invoice_date) : new Date()).toLocaleDateString()}</div>
+                  <div>{(form.invoice_date ? new Date(form.invoice_date) : new Date()).toLocaleDateString()}</div>
                 </div>
               </div>
 

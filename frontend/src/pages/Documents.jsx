@@ -141,14 +141,15 @@ export default function Documents({ kind }) {
     setSaving(true)
     try {
       const { customer_tin, customer_vrn, invoice_date, due_date, po_number, valid_days, doc_type, ...rest } = form
+      const docDateIso = invoice_date ? new Date(invoice_date).toISOString() : null
       const payload = {
         ...rest,
         items: form.items.filter((l) => l.description.trim()),
         ...(isInvoice ? {
           customer_tin, customer_vrn, po_number,
-          invoice_date: invoice_date ? new Date(invoice_date).toISOString() : null,
+          invoice_date: docDateIso,
           due_date: due_date ? new Date(due_date).toISOString() : null,
-        } : { valid_days, doc_type }),
+        } : { valid_days, doc_type, doc_date: docDateIso }),
         ...(isDraft ? { status: 'draft' } : {}),
       }
       if (!isDraft && !payload.items.length) { setError('Add at least one line item'); setSaving(false); return }

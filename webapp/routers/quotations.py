@@ -84,7 +84,11 @@ def create_quotation(payload: QuotationCreate, db: Session = Depends(get_db),
     
     # Quotations start as drafts, so we can relax the items requirement here.
     sub, tax, total = _calc(payload.items or [], payload.tax_rate, payload.discount)
-    valid_until = datetime.utcnow() + timedelta(days=payload.valid_days or 14)
+    # "Valid for N days" is counted from the document's own date, not from
+    # the real-world moment it was saved, so a backdated/postdated quote
+    # still gets the right validity window.
+    doc_date = payload.doc_date or datetime.utcnow()
+    valid_until = doc_date + timedelta(days=payload.valid_days or 14)
     q = Quotation(
         account_id=account_id,
         quote_no=f"QUO-{uuid.uuid4().hex[:8].upper()}",
@@ -96,6 +100,7 @@ def create_quotation(payload: QuotationCreate, db: Session = Depends(get_db),
         valid_until=valid_until, status=DocumentStatus.draft,
         doc_type=payload.doc_type if payload.doc_type in _DOC_TYPE_LABELS else QuotationDocType.quotation.value,
         created_by=current_user.username,
+        created_at=doc_date,
     )
     db.add(q); db.flush()
     _quotation_items(db, account_id, q.id, payload.items)
@@ -127,8 +132,16 @@ def update_quotation(qid: int, payload: QuotationUpdate, db: Session = Depends(g
     if payload.notes is not None: q.notes = payload.notes
     if payload.doc_type is not None and payload.doc_type in _DOC_TYPE_LABELS:
         q.doc_type = payload.doc_type
+    if payload.doc_date is not None:
+        original_created_at = q.created_at
+        q.created_at = payload.doc_date
+        # No new valid_days given: keep the same "valid for" window the
+        # quote already had, just shifted to sit relative to its new date,
+        # instead of silently resetting it to 14 days from the new date.
+        if payload.valid_days is None and q.valid_until:
+            q.valid_until = payload.doc_date + (q.valid_until - original_created_at)
     if payload.valid_days is not None:
-        q.valid_until = datetime.utcnow() + timedelta(days=payload.valid_days)
+        q.valid_until = q.created_at + timedelta(days=payload.valid_days)
 
     tax_rate = payload.tax_rate if payload.tax_rate is not None else q.tax_rate
     discount = payload.discount if payload.discount is not None else q.discount

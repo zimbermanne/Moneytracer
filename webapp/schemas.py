@@ -1515,6 +1515,11 @@ class QuotationCreate(BaseModel):
     tax_rate: float = 0
     discount: float = 0
     notes: Optional[str] = ""
+    # The date printed on the quotation/proforma itself. Optional — defaults
+    # to "now" at creation time, same as before — but lets a user set it
+    # manually (e.g. backdating a quote written up on paper last week)
+    # instead of always being stuck with the moment they clicked Save.
+    doc_date: Optional[datetime] = None
     valid_days: Optional[int] = 14
     # "quotation" | "proforma" | "proforma_invoice" — see models.QuotationDocType.
     doc_type: Optional[str] = "quotation"
@@ -1546,6 +1551,7 @@ class QuotationUpdate(BaseModel):
     customer_name: Optional[str] = None
     customer_phone: Optional[str] = None
     customer_address: Optional[str] = None
+    doc_date: Optional[datetime] = None
     valid_days: Optional[int] = None
     tax_rate: Optional[float] = None
     discount: Optional[float] = None
