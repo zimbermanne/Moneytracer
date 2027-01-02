@@ -1,0 +1,4 @@
+# Copy this file to local.properties and fill in your values
+MONEYTRACER_WEB_URL=https://moneytracer.up.railway.app
+MONEYTRACER_API_BASE_URL=https://moneytracer.up.railway.app
+MOBILE_INGEST_API_KEY=replace-with-your-mobile-ingest-api-key
