@@ -1813,3 +1813,22 @@ class Message(Base):
     @property
     def sender_username(self):
         return self.sender_user.username if self.sender_user else "Unknown"
+
+
+class IngestedTransaction(Base):
+    """Transactions ingested from the Android companion app (OCR receipts, offline entries)."""
+    __tablename__ = "ingested_transactions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    account_id = Column(Integer, ForeignKey("accounts.id"), nullable=True, index=True)
+    type = Column(String(20), nullable=False)  # "expense" | "income"
+    amount = Column(Float, nullable=False)
+    currency = Column(String(10), nullable=False)
+    vendor = Column(String(150), nullable=True)
+    date = Column(Date, nullable=False, index=True)
+    category = Column(String(80), nullable=True)
+    business_tag = Column(String(80), nullable=True, index=True)
+    notes = Column(Text, nullable=True)
+    source = Column(String(50), nullable=False, default="android_ocr")
+    client_tx_id = Column(String(100), nullable=True, unique=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
