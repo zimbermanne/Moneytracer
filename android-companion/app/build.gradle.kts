@@ -15,7 +15,7 @@ val localProps = Properties().apply {
 }
 
 fun prop(key: String, default: String): String =
-    (localProps.getProperty(key) ?: default).replace("\"", "\\\"")
+    (localProps.getProperty(key) ?: System.getenv(key) ?: default).replace("\"", "\\\"")
 
 android {
     namespace = "com.moneytracer.companion"
